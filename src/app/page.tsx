@@ -1,65 +1,183 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { Lead } from "@/types/lead";
+import { LeadCard } from "@/components/lead-card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+
+// Demo data - shown when Supabase isn't configured
+const DEMO_LEADS: Lead[] = [
+  {
+    id: "demo-1",
+    site_id: "demo",
+    phone: "(320) 555-1234",
+    first_name: "Tim",
+    last_name: "Abraham",
+    company: "B and T Natural Broilers",
+    source: "direct",
+    lead_type: "phone_call",
+    form_data: {
+      call_type: "voicemail",
+      transcript:
+        "Good morning. This is Tim Abraham, B and T Natural Broilers in Central Minnesota. We're looking to start using organic products for chickens. Seems like you guys have a lot of different products. Can you give me a callback?",
+      duration_seconds: 45,
+      area_code: "320",
+      state: "Minnesota",
+      pixel_match: {
+        session_id: "abc123",
+        pages_viewed: ["/", "/poultry", "/big-ole-bird", "/contact"],
+        first_seen: new Date(Date.now() - 3600000).toISOString(),
+        city: "Wyoming",
+        region: "MN",
+      },
+    },
+    lead_score: 25,
+    lead_status: "new",
+    lead_quality: "warm",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: "demo-2",
+    site_id: "demo",
+    phone: "(404) 555-9876",
+    source: "direct",
+    lead_type: "phone_call",
+    form_data: {
+      call_type: "missed",
+      area_code: "404",
+      state: "Georgia",
+    },
+    lead_score: 5,
+    lead_status: "new",
+    created_at: new Date(Date.now() - 7200000).toISOString(),
+    updated_at: new Date(Date.now() - 7200000).toISOString(),
+  },
+];
 
 export default function Home() {
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [filter, setFilter] = useState<"all" | "new">("new");
+  const [loading, setLoading] = useState(true);
+  const [isDemo, setIsDemo] = useState(false);
+
+  const fetchLeads = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/leads");
+      if (!res.ok) throw new Error("Failed to fetch");
+      const data = await res.json();
+      setLeads(data);
+      setIsDemo(false);
+    } catch {
+      // Fall back to demo data if Supabase isn't configured
+      setLeads(DEMO_LEADS);
+      setIsDemo(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLeads();
+  }, [fetchLeads]);
+
+  const handleStatusChange = async (id: string, newStatus: string) => {
+    // Optimistic update
+    setLeads((prev) =>
+      prev.map((lead) =>
+        lead.id === id ? { ...lead, lead_status: newStatus } : lead
+      )
+    );
+
+    // Skip API call for demo leads
+    if (id.startsWith("demo-")) return;
+
+    try {
+      const res = await fetch(`/api/leads/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lead_status: newStatus }),
+      });
+
+      if (!res.ok) throw new Error("Failed to update");
+    } catch {
+      toast.error("Failed to save status");
+      fetchLeads();
+    }
+  };
+
+  const filteredLeads =
+    filter === "new" ? leads.filter((l) => l.lead_status === "new") : leads;
+
+  const newCount = leads.filter((l) => l.lead_status === "new").length;
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <main className="min-h-screen bg-background">
+      <div className="max-w-3xl mx-auto p-6">
+        <header className="mb-8">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold">Incoming Leads</h1>
+            {isDemo && (
+              <Badge variant="outline" className="text-xs">
+                Demo Mode
+              </Badge>
+            )}
+          </div>
+          <p className="text-muted-foreground mt-1">
+            Review calls and form submissions, send qualified leads to HubSpot
           </p>
+        </header>
+
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex gap-2">
+            <Button
+              variant={filter === "new" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setFilter("new")}
+            >
+              New
+              {newCount > 0 && (
+                <Badge variant="secondary" className="ml-2">
+                  {newCount}
+                </Badge>
+              )}
+            </Button>
+            <Button
+              variant={filter === "all" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setFilter("all")}
+            >
+              All
+            </Button>
+          </div>
+          <Button variant="outline" size="sm" onClick={fetchLeads} disabled={loading}>
+            {loading ? "Loading..." : "Refresh"}
+          </Button>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="space-y-4">
+          {loading ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <p>Loading leads...</p>
+            </div>
+          ) : filteredLeads.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <p>No leads to review</p>
+            </div>
+          ) : (
+            filteredLeads.map((lead) => (
+              <LeadCard
+                key={lead.id}
+                lead={lead}
+                onStatusChange={handleStatusChange}
+              />
+            ))
+          )}
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }

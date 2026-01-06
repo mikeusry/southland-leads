@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# leads.southlandorganics
 
-## Getting Started
+Lead review dashboard for Southland Organics. Review incoming calls and form submissions, then send qualified leads to HubSpot.
 
-First, run the development server:
+## Features
+
+- **Call Review**: Review incoming calls from Quo (phone system) with voicemail transcripts
+- **Pixel Matching**: Automatically matches calls to website visitor journeys via CDP pixel data
+- **HubSpot Integration**: One-click to create HubSpot contacts with enriched data
+- **Lead Filtering**: Filter by new/all status
+
+## Stack
+
+- **Frontend**: Next.js 16, React 19, shadcn/ui, Tailwind CSS
+- **Database**: point.dog Supabase (`crm_leads` table)
+- **Integrations**: HubSpot API, Quo webhooks
+
+## Setup
+
+1. Clone the repo
+2. Copy `.env.local.example` to `.env.local`
+3. Add your credentials:
+   - `HUBSPOT_ACCESS_TOKEN` - HubSpot Private App token
+   - `NEXT_PUBLIC_SUPABASE_URL` - point.dog Supabase URL
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Supabase anon key
+   - `SUPABASE_SERVICE_ROLE_KEY` - Supabase service role key
+
+4. Start development:
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+> **Note**: This app uses the existing `crm_leads` table in point.dog Supabase. No migrations needed.
+
+## Deployment
+
+Deploy to Vercel:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+vercel
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Set environment variables in Vercel dashboard.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## API Endpoints
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `/api/leads` | GET | List leads for Southland Organics |
+| `/api/leads` | POST | Create new lead |
+| `/api/leads/[id]` | PATCH | Update lead status |
+| `/api/hubspot` | POST | Send lead to HubSpot |
+| `/api/webhook/quo` | POST | Receive Quo call webhooks |
 
-## Learn More
+## Quo Webhook Setup
 
-To learn more about Next.js, take a look at the following resources:
+1. Go to Quo settings > Webhooks
+2. Add webhook URL: `https://leads.southlandorganics.com/api/webhook/quo`
+3. Select events: `call.completed`, `voicemail.received`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Site ID
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Southland Organics site_id: `21f83386-0f05-4ef4-9f83-ef00c20ca67d`
